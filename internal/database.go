@@ -9,6 +9,7 @@ import (
 )
 
 type DNSEntry struct {
+	ID   int
 	Name string
 	IP   string
 }
@@ -91,4 +92,75 @@ func (db *DB) LookUpLocalIP(name string) (*DNSEntry, error) {
 		return nil, fmt.Errorf("querying entry %q: %w", name, err)
 	}
 	return &entry, nil
+}
+
+func (db *DB) ListAll() ([]DNSEntry, error) {
+	rows, err := db.conn.Query(`SELECT id, name, ip FROM dns_entries ORDER BY name`)
+	if err != nil {
+		return nil, fmt.Errorf("listing entries: %w", err)
+	}
+	defer rows.Close()
+
+	var entries []DNSEntry
+	for rows.Next() {
+		var e DNSEntry
+		if err := rows.Scan(&e.ID, &e.Name, &e.IP); err != nil {
+			return nil, fmt.Errorf("scanning entry: %w", err)
+		}
+		entries = append(entries, e)
+	}
+	return entries, rows.Err()
+}
+
+func (db *DB) GetByID(id int) (*DNSEntry, error) {
+	row := db.conn.QueryRow(`SELECT id, name, ip FROM dns_entries WHERE id = ?`, id)
+	var entry DNSEntry
+	err := row.Scan(&entry.ID, &entry.Name, &entry.IP)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("querying entry %d: %w", id, err)
+	}
+	return &entry, nil
+}
+
+func (db *DB) GetByName(name string) (*DNSEntry, error) {
+	row := db.conn.QueryRow(`SELECT id, name, ip FROM dns_entries WHERE name = ?`, name)
+	var entry DNSEntry
+	err := row.Scan(&entry.ID, &entry.Name, &entry.IP)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("querying entry %q: %w", name, err)
+	}
+	return &entry, nil
+}
+
+func (db *DB) RemoveByID(id int) error {
+	res, err := db.conn.Exec(`DELETE FROM dns_entries WHERE id = ?`, id)
+	if err != nil {
+		return fmt.Errorf("removing entry %d: %w", id, err)
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return fmt.Errorf("entry %d not found", id)
+	}
+	return nil
+}
+
+func (db *DB) UpdateByID(entry DNSEntry) error {
+	res, err := db.conn.Exec(
+		`UPDATE dns_entries SET name = ?, ip = ? WHERE id = ?`,
+		entry.Name, entry.IP, entry.ID,
+	)
+	if err != nil {
+		return fmt.Errorf("updating entry %d: %w", entry.ID, err)
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return fmt.Errorf("entry %d not found", entry.ID)
+	}
+	return nil
 }

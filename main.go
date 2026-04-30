@@ -22,7 +22,7 @@ func main() {
 	env := internal.LoadEnvironmentVariables()
 	log.Printf("Environment variables: %v\n", env)
 
-	addr := &net.UDPAddr{Port: 8053} //8053 is a safe unprivileged port; 53 for production
+	addr := &net.UDPAddr{Port: env.Port} //8053 is a safe unprivileged port; 53 for production
 	conn, err := net.ListenUDP("udp", addr)
 	if err != nil {
 		log.Fatal(err)
@@ -34,6 +34,13 @@ func main() {
 	}()
 
 	log.Printf("GDNS listening on :%d...\n", addr.Port)
+
+	ws := internal.NewWebServer(db, env.WebPort)
+	go func() {
+		if err := ws.Start(); err != nil {
+			log.Fatalf("Web server error: %v", err)
+		}
+	}()
 
 	buf := make([]byte, 512)
 	for {
