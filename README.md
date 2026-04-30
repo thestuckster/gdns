@@ -106,6 +106,8 @@ dig @127.0.0.1 -p 8053 google.com
 
 Open `http://localhost:8080` (or whatever `WEB_PORT` is set to) to add, edit, and delete local DNS records without restarting the server.
 
+![frontend](docs/frontend.png)
+
 ### Tip: add the server itself to its own records
 
 If you're running GDNS on a machine with a stable IP or hostname, it's a good idea to add an entry pointing to the web UI so you can reach it by name rather than by IP. For example, if the server's IP is `192.168.1.10`:
